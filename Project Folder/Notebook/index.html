@@ -124,6 +124,11 @@
     <p class="subtitle">
         Gombe LPG Price Forecasting
     </p>
+    <div style="text-align: center; margin-top: 30px;">
+    <h3>Scan to open on your phone</h3>
+    <div id="qrcode" style="display: flex; justify-content: center; padding: 10px; background: white; width: fit-content; margin: 0 auto; border-radius: 8px;"></div>
+</div>
+
 
     <form id="predictionForm">
 
@@ -339,6 +344,29 @@
     loadModel();
 
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+    // 1. Get the current IP address and port
+    // Replace '192.168.1.50' with your actual local IP address
+    const myLocalIP = "192.168.0.101"; 
+    const port = "5500"; // Your Live Server port
+    
+    // 2. Build the exact URL to your app
+    // We use the current path so if you move the file, it still works
+    const appUrl = `http://${myLocalIP}:${port}/Notebook/index.html`;
+
+    // 3. Generate the QR Code
+    new QRCode(document.getElementById("qrcode"), {
+        text: appUrl,
+        width: 150,
+        height: 150,
+        colorDark : "#000000",
+        colorLight : "#ffffff",
+        correctLevel : QRCode.CorrectLevel.H // High error correction
+    });
+</script>
+
 
 </body>
 </html>
