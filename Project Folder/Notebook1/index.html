@@ -1,0 +1,953 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Nigeria LPG Price Prediction</title>
+
+<!-- ONNX Runtime -->
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+
+<!-- QR Code Generator -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f3f6fa;
+    color: #243247;
+    min-height: 100vh;
+}
+
+.header {
+    background: #102d46;
+    color: white;
+    padding: 25px 6%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.header h1 {
+    font-size: 22px;
+    letter-spacing: 0.5px;
+}
+
+.header p {
+    font-size: 13px;
+    color: #c6d6e4;
+    margin-top: 7px;
+}
+
+.status {
+    font-size: 12px;
+    background: #1b4565;
+    padding: 9px 14px;
+    border-radius: 20px;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 40px auto;
+    padding: 0 20px;
+}
+
+.welcome {
+    margin-bottom: 25px;
+}
+
+.welcome h2 {
+    font-size: 25px;
+    color: #102d46;
+    margin-bottom: 8px;
+}
+
+.welcome p {
+    color: #718096;
+    line-height: 1.6;
+    font-size: 14px;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 25px;
+    align-items: start;
+}
+
+.card {
+    background: white;
+    border-radius: 14px;
+    padding: 28px;
+    box-shadow: 0 5px 20px rgba(20, 45, 70, 0.06);
+}
+
+.card h3 {
+    font-size: 18px;
+    margin-bottom: 8px;
+    color: #102d46;
+}
+
+.card-description {
+    font-size: 13px;
+    color: #8492a6;
+    margin-bottom: 25px;
+    line-height: 1.5;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.form-group {
+    margin-bottom: 5px;
+}
+
+label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 9px;
+    color: #35465b;
+}
+
+input, select {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #dce3eb;
+    border-radius: 8px;
+    background: #fff;
+    color: #243247;
+    font-size: 14px;
+    outline: none;
+}
+
+input:focus, select:focus {
+    border-color: #147d68;
+    box-shadow: 0 0 0 2px rgba(20, 125, 104, 0.10);
+}
+
+.predict-btn {
+    width: 100%;
+    background: #147d68;
+    color: white;
+    border: none;
+    padding: 15px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 25px;
+    transition: 0.2s;
+}
+
+.predict-btn:hover {
+    background: #106553;
+}
+
+.predict-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.result {
+    margin-top: 25px;
+    background: #edf8f4;
+    border: 1px solid #cce9dc;
+    border-radius: 12px;
+    padding: 25px;
+    text-align: center;
+    display: none;
+}
+
+.result p {
+    color: #50796a;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.result h2 {
+    font-size: 34px;
+    color: #147d68;
+    overflow-wrap: anywhere;
+}
+
+.result small {
+    display: block;
+    color: #668477;
+    margin-top: 8px;
+}
+
+.error {
+    display: none;
+    background: #fff1f0;
+    color: #b42318;
+    border: 1px solid #f5c6c2;
+    padding: 13px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-top: 20px;
+    line-height: 1.5;
+}
+
+.qr-card {
+    text-align: center;
+}
+
+.qr-card p {
+    color: #8492a6;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 12px 0 20px;
+}
+
+#qrcode {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 170px;
+    margin: 15px auto;
+}
+
+#qrcode img {
+    margin: auto;
+}
+
+.qr-address {
+    background: #f1f5f9;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #147d68;
+    word-break: break-all;
+}
+
+.info {
+    margin-top: 25px;
+    padding: 17px;
+    background: #f4f8fb;
+    border-radius: 9px;
+    text-align: left;
+}
+
+.info h4 {
+    font-size: 13px;
+    margin-bottom: 8px;
+    color: #102d46;
+}
+
+.info p {
+    margin: 0;
+    font-size: 12px;
+    color: #718096;
+}
+
+.footer {
+    text-align: center;
+    padding: 25px;
+    color: #8b98a8;
+    font-size: 12px;
+}
+
+@media(max-width: 750px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+    }
+
+    .header {
+        padding: 22px 5%;
+    }
+
+    .container {
+        margin: 25px auto;
+    }
+
+    .card {
+        padding: 22px;
+    }
+}
+
+@media(max-width: 450px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .welcome h2 {
+        font-size: 21px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header class="header">
+    <div>
+        <h1>GOMBE LPG PRICE INTELLIGENCE</h1>
+        <p>Nigerian Liquefied Petroleum Gas Price Prediction System</p>
+    </div>
+
+    <div class="status" id="systemStatus">
+        Initializing system...
+    </div>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <h2>LPG Price Prediction Dashboard</h2>
+        <p>
+            Enter the exchange rate and select your preferred date
+            information to predict the estimated LPG retail price.
+        </p>
+    </section>
+
+    <section class="dashboard">
+
+        <!-- PREDICTION CARD -->
+
+        <div class="card">
+
+            <h3>Prediction Parameters</h3>
+
+            <p class="card-description">
+                Complete the four fields below. Other market
+                information is retrieved automatically.
+            </p>
+
+            <form id="predictionForm">
+
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label for="usd">
+                            USD/NGN Exchange Rate
+                        </label>
+
+                        <input
+                            type="number"
+                            id="usd"
+                            placeholder="e.g. 1500"
+                            min="0.01"
+                            step="any"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="year">Select Year</label>
+
+                        <select id="year" required>
+                            <option value="">Select Year</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="month">Select Month</label>
+
+                        <select id="month" required>
+                            <option value="">Select Month</option>
+                            <option value="1">January</option>
+                            <option value="2">February</option>
+                            <option value="3">March</option>
+                            <option value="4">April</option>
+                            <option value="5">May</option>
+                            <option value="6">June</option>
+                            <option value="7">July</option>
+                            <option value="8">August</option>
+                            <option value="9">September</option>
+                            <option value="10">October</option>
+                            <option value="11">November</option>
+                            <option value="12">December</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="day">Day of Week</label>
+
+                        <select id="day" required>
+                            <option value="">Select Day</option>
+                            <option value="0">Monday</option>
+                            <option value="1">Tuesday</option>
+                            <option value="2">Wednesday</option>
+                            <option value="3">Thursday</option>
+                            <option value="4">Friday</option>
+                            <option value="5">Saturday</option>
+                            <option value="6">Sunday</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <button
+                    type="submit"
+                    class="predict-btn"
+                    id="predictBtn"
+                    disabled
+                >
+                    Loading Model...
+                </button>
+
+            </form>
+
+            <!-- PREDICTION RESULT -->
+
+            <div class="result" id="result">
+                <p>Predicted LPG Retail Price</p>
+
+                <h2 id="predictionValue">₦0.00</h2>
+
+                <small>Per kilogram (NGN/kg)</small>
+            </div>
+
+            <div class="error" id="errorMessage"></div>
+
+        </div>
+
+        <!-- QR CODE CARD -->
+
+        <div class="card qr-card">
+
+            <h3>Local Application Access</h3>
+
+            <p>
+                Scan this QR code to open the local application
+                on the computer where it is running.
+            </p>
+
+            <div id="qrcode"></div>
+
+            <div class="qr-address">
+                http://localhost:8000
+            </div>
+
+            <div class="info">
+                <h4>Automatic Market Data Integration</h4>
+
+                <p>
+                    The system automatically retrieves Nigerian
+                    retail price, depot price, propane benchmark
+                    and butane benchmark from the historical dataset.
+                    These values are used behind the scenes.
+                </p>
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+<footer class="footer">
+    Nigerian LPG Price Prediction System | Machine Learning Application
+</footer>
+
+
+<script>
+
+// ==========================================
+// 1. CONFIGURATION
+// ==========================================
+
+const MODEL_PATH = "./model.onnx";
+const DATA_PATH = "./market-data.json";
+
+let session = null;
+let marketData = [];
+
+
+// ==========================================
+// 2. YEAR DROPDOWN: 2024 TO 2036
+// ==========================================
+
+const yearSelect = document.getElementById("year");
+
+const startYear = 2024;
+const endYear = new Date().getFullYear() + 10;
+
+for (let year = startYear; year <= endYear; year++) {
+
+    const option = document.createElement("option");
+
+    option.value = year;
+    option.textContent = year;
+
+    yearSelect.appendChild(option);
+}
+
+// Select current year automatically.
+if (
+    new Date().getFullYear() >= startYear &&
+    new Date().getFullYear() <= endYear
+) {
+    yearSelect.value = new Date().getFullYear();
+}
+
+
+// ==========================================
+// 3. GENERATE LOCALHOST QR CODE
+// ==========================================
+
+new QRCode(document.getElementById("qrcode"), {
+    text: "http://localhost:8000",
+    width: 160,
+    height: 160,
+    correctLevel: QRCode.CorrectLevel.H
+});
+
+
+// ==========================================
+// 4. LOAD MODEL AND HISTORICAL DATA
+// ==========================================
+
+async function initializeSystem() {
+
+    const status = document.getElementById("systemStatus");
+    const button = document.getElementById("predictBtn");
+
+    try {
+
+        status.textContent = "Loading model and data...";
+
+        const results = await Promise.all([
+
+            ort.InferenceSession.create(MODEL_PATH),
+
+            fetch(DATA_PATH)
+
+        ]);
+
+        session = results[0];
+
+        const response = results[1];
+
+        if (!response.ok) {
+            throw new Error(
+                "Could not load market-data.json. Check the file location."
+            );
+        }
+
+        marketData = await response.json();
+
+        if (!Array.isArray(marketData) || marketData.length === 0) {
+            throw new Error("Historical market dataset is empty.");
+        }
+
+        // Sort historical records by date.
+        marketData.sort((a, b) =>
+            a.Date.localeCompare(b.Date)
+        );
+
+        status.textContent = "System Ready";
+
+        button.textContent = "Predict LPG Price";
+        button.disabled = false;
+
+    } catch (error) {
+
+        status.textContent = "System Error";
+
+        button.textContent = "Model Not Available";
+        button.disabled = true;
+
+        showError(error.message);
+
+        console.error(error);
+    }
+}
+
+
+// ==========================================
+// 5. DATE HELPER FUNCTIONS
+// ==========================================
+
+// Convert YYYY-MM-DD into a local calendar date.
+
+function parseDate(dateString) {
+
+    const parts = dateString.split("-").map(Number);
+
+    return new Date(
+        parts[0],
+        parts[1] - 1,
+        parts[2]
+    );
+}
+
+
+// Convert JavaScript weekday to Monday=0, Sunday=6.
+
+function getModelDay(date) {
+
+    return (date.getDay() + 6) % 7;
+}
+
+
+// ==========================================
+// 6. FIND HISTORICAL MARKET RECORD
+// ==========================================
+
+function getHistoricalRecord(year, month, day) {
+
+    const monthEnd = new Date(year, month, 0);
+
+    const cutoff = [
+        year,
+        String(month).padStart(2, "0"),
+        String(monthEnd.getDate()).padStart(2, "0")
+    ].join("-");
+
+    // Only use records on or before the selected month's end.
+
+    const eligible = marketData.filter(row => {
+
+        return row.Date <= cutoff &&
+               Number.isFinite(Number(
+                   row["Nigeria Retail Price (NGN/kg)"]
+               )) &&
+               Number.isFinite(Number(
+                   row["Nigeria Depot Price (NGN/kg)"]
+               )) &&
+               Number.isFinite(Number(
+                   row["Mont Belvieu Propane (USD/gal)"]
+               )) &&
+               Number.isFinite(Number(
+                   row["Mont Belvieu Butane (USD/gal)"]
+               ));
+
+    });
+
+    // Find records matching selected year, month and weekday.
+
+    const matching = eligible.filter(row => {
+
+        const date = parseDate(row.Date);
+
+        return date.getFullYear() === year &&
+               date.getMonth() + 1 === month &&
+               getModelDay(date) === day;
+
+    });
+
+    if (matching.length > 0) {
+
+        // Most recent matching record.
+
+        return {
+            row: matching[matching.length - 1],
+            fallback: false
+        };
+
+    }
+
+    // If no exact match exists, use the latest earlier
+    // valid historical record.
+
+    if (eligible.length > 0) {
+
+        return {
+            row: eligible[eligible.length - 1],
+            fallback: true
+        };
+
+    }
+
+    throw new Error(
+        "No valid historical market record exists on or before " +
+        year + "-" + month + ". Check your dataset coverage."
+    );
+}
+
+
+// ==========================================
+// 7. PREDICTION FUNCTION
+// ==========================================
+
+async function predictPrice() {
+
+    const button = document.getElementById("predictBtn");
+
+    hideMessages();
+
+    try {
+
+        if (!session) {
+            throw new Error("The ONNX model has not loaded.");
+        }
+
+        // Get the four user selections.
+
+        const usd = Number(
+            document.getElementById("usd").value
+        );
+
+        const year = Number(
+            document.getElementById("year").value
+        );
+
+        const month = Number(
+            document.getElementById("month").value
+        );
+
+        const day = Number(
+            document.getElementById("day").value
+        );
+
+        if (
+            !Number.isFinite(usd) ||
+            usd <= 0 ||
+            !Number.isInteger(year) ||
+            !Number.isInteger(month) ||
+            !Number.isInteger(day) ||
+            month < 1 || month > 12 ||
+            day < 0 || day > 6
+        ) {
+            throw new Error(
+                "Please enter a valid exchange rate and complete all selections."
+            );
+        }
+
+        button.disabled = true;
+        button.textContent = "Calculating...";
+
+        // Retrieve hidden market values.
+
+        const selected = getHistoricalRecord(
+            year,
+            month,
+            day
+        );
+
+        const row = selected.row;
+
+        // ==================================
+        // 8. RETRIEVE HISTORICAL FEATURES
+        // ==================================
+
+        const propaneUSD = Number(
+            row["Mont Belvieu Propane (USD/gal)"]
+        );
+
+        const butaneUSD = Number(
+            row["Mont Belvieu Butane (USD/gal)"]
+        );
+
+        const retail = Number(
+            row["Nigeria Retail Price (NGN/kg)"]
+        );
+
+        const depot = Number(
+            row["Nigeria Depot Price (NGN/kg)"]
+        );
+
+        // Validate all retrieved values.
+
+        if (
+            ![
+                retail,
+                depot,
+                propaneUSD,
+                butaneUSD,
+                usd
+            ].every(Number.isFinite)
+        ) {
+
+            throw new Error(
+                "One or more historical market values are missing."
+            );
+
+        }
+
+        // ==================================
+        // 9. CONVERT BENCHMARK PRICES
+        // ==================================
+
+        const litresPerGallon = 3.78541;
+
+        const propaneDensity = 0.493;
+
+        const butaneDensity = 0.584;
+
+        const propaneKgPerGallon =
+            litresPerGallon * propaneDensity;
+
+        const butaneKgPerGallon =
+            litresPerGallon * butaneDensity;
+
+        const propaneNGN =
+            (propaneUSD / propaneKgPerGallon) * usd;
+
+        const butaneNGN =
+            (butaneUSD / butaneKgPerGallon) * usd;
+
+        // ==================================
+        // 10. PREPARE EIGHT MODEL FEATURES
+        // ==================================
+
+        const features = new Float32Array([
+
+            retail,       // 1. Nigeria Retail Price
+            depot,        // 2. Nigeria Depot Price
+            propaneNGN,   // 3. Mont Belvieu Propane
+            butaneNGN,    // 4. Mont Belvieu Butane
+            usd,          // 5. USD/NGN Exchange Rate
+            month,        // 6. Month
+            day,          // 7. Day of Week
+            year          // 8. Year
+
+        ]);
+
+        // ==================================
+        // 11. SEND FEATURES TO ONNX MODEL
+        // ==================================
+
+        const tensor = new ort.Tensor(
+            "float32",
+            features,
+            [1, 8]
+        );
+
+        const inputName = session.inputNames[0];
+
+        const outputName = session.outputNames[0];
+
+        const output = await session.run({
+
+            [inputName]: tensor
+
+        });
+
+        const prediction = Number(
+            output[outputName].data[0]
+        );
+
+        if (!Number.isFinite(prediction)) {
+
+            throw new Error(
+                "The model returned an invalid prediction."
+            );
+
+        }
+
+        // ==================================
+        // 12. DISPLAY PREDICTION
+        // ==================================
+
+        document.getElementById("predictionValue")
+            .textContent = "₦" + prediction.toLocaleString(
+                "en-NG",
+                {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }
+            );
+
+        document.getElementById("result").style.display = "block";
+
+        // Scroll to result on mobile.
+
+        document.getElementById("result").scrollIntoView({
+            behavior: "smooth",
+            block: "nearest"
+        });
+
+        // Record whether a fallback was used in the console.
+
+        if (selected.fallback) {
+
+            console.warn(
+                "Fallback historical record used:",
+                row.Date
+            );
+
+        } else {
+
+            console.info(
+                "Matching historical record used:",
+                row.Date
+            );
+
+        }
+
+    } catch (error) {
+
+        showError(error.message);
+
+        console.error(error);
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "Predict LPG Price";
+
+    }
+}
+
+
+// ==========================================
+// 13. FORM SUBMISSION
+// ==========================================
+
+document.getElementById("predictionForm")
+    .addEventListener("submit", function(event) {
+
+        event.preventDefault();
+
+        predictPrice();
+
+    });
+
+
+// ==========================================
+// 14. MESSAGE HELPERS
+// ==========================================
+
+function showError(message) {
+
+    const errorBox = document.getElementById("errorMessage");
+
+    errorBox.textContent = message;
+
+    errorBox.style.display = "block";
+
+}
+
+function hideMessages() {
+
+    document.getElementById("errorMessage").style.display = "none";
+
+    document.getElementById("result").style.display = "none";
+
+}
+
+
+// ==========================================
+// 15. START APPLICATION
+// ==========================================
+
+initializeSystem();
+
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
