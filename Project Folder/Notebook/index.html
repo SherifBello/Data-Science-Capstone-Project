@@ -8,7 +8,7 @@
     <title>Nigerian LPG Price Prediction</title>
 
     <!-- ONNX Runtime Web -->
-    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.js"></script>
 
     <style>
         * {
@@ -107,6 +107,14 @@
             color: #64748b;
         }
 
+        .share { margin-top: 30px; padding: 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; text-align: center; }
+        .share h3 { margin: 0 0 8px; color: #075985; }
+        .share p { font-size: 13px; color: #64748b; }
+        #qrcode { display: flex; justify-content: center; padding: 12px; background: white; width: fit-content; margin: 12px auto; border-radius: 8px; }
+        #qrcode img, #qrcode canvas { max-width: 100%; }
+        .share button { margin-top: 12px; padding: 10px; font-size: 14px; }
+        .hint { font-size: 12px; color: #64748b; margin: 6px 0; }
+        input:focus, button:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
         .error {
             color: #dc2626;
             text-align: center;
@@ -124,12 +132,6 @@
     <p class="subtitle">
         Gombe LPG Price Forecasting
     </p>
-    <div style="text-align: center; margin-top: 30px;">
-    <h3>Scan to open on your phone</h3>
-    <div id="qrcode" style="display: flex; justify-content: center; padding: 10px; background: white; width: fit-content; margin: 0 auto; border-radius: 8px;"></div>
-</div>
-
-
     <form id="predictionForm">
 
         <label for="usd">
@@ -145,40 +147,9 @@
             required
         >
 
-        <label for="month">
-            Month
-        </label>
-
-        <select id="month" required>
-            <option value="">Select Month</option>
-            <option value="1">January</option>
-            <option value="2">February</option>
-            <option value="3">March</option>
-            <option value="4">April</option>
-            <option value="5">May</option>
-            <option value="6">June</option>
-            <option value="7">July</option>
-            <option value="8">August</option>
-            <option value="9">September</option>
-            <option value="10">October</option>
-            <option value="11">November</option>
-            <option value="12">December</option>
-        </select>
-
-        <label for="day">
-            Day of Week
-        </label>
-
-        <select id="day" required>
-            <option value="">Select Day</option>
-            <option value="0">Monday</option>
-            <option value="1">Tuesday</option>
-            <option value="2">Wednesday</option>
-            <option value="3">Thursday</option>
-            <option value="4">Friday</option>
-            <option value="5">Saturday</option>
-            <option value="6">Sunday</option>
-        </select>
+        <label for="predictionDate">Prediction Date</label>
+        <input type="date" id="predictionDate" required>
+        <p class="hint">Month, weekday and year are automatically calculated from the selected date.</p>
 
         <button type="submit" id="predictBtn" disabled>
             Loading Model...
@@ -193,181 +164,129 @@
     </div>
 
     <p class="status" id="status">
-        Loading ONNX model...
+        Loading embedded ONNX model (internet required for runtime)...
     </p>
 
     <p class="error" id="error"></p>
 
+    <section class="share" aria-labelledby="shareTitle">
+        <h3 id="shareTitle">Share this predictor</h3>
+        <p>Enter a published app URL to create a QR code for phone access.</p>
+        <div id="qrcode" aria-label="QR code for app access"></div>
+        <label for="appUrl">Public app URL</label>
+        <input id="appUrl" type="url" placeholder="https://example.com/lpg/">
+        <button type="button" id="generateQr">Generate QR Code</button>
+        <button type="button" id="downloadQr">Download QR Code</button>
+        <p id="qrStatus" role="status"></p>
+    </section>
 </div>
 
-<script>
-
-    // ONNX model session
-    let session = null;
-
-    // Load the trained ONNX model
-    async function loadModel() {
-
-        const status = document.getElementById("status");
-        const button = document.getElementById("predictBtn");
-
-        try {
-
-            session = await ort.InferenceSession.create(
-                "./model.onnx"
-            );
-
-            status.textContent = "Model loaded successfully.";
-
-            button.disabled = false;
-            button.textContent = "Predict LPG Price";
-
-            console.log("Model loaded successfully");
-            console.log("Input names:", session.inputNames);
-            console.log("Output names:", session.outputNames);
-
-        } catch (error) {
-
-            status.textContent = "Unable to load model.";
-
-            document.getElementById("error").textContent =
-                "Error: " + error.message;
-
-            console.error(error);
-        }
-    }
-
-
-    // Run prediction
-    document.getElementById("predictionForm")
-        .addEventListener("submit", async function(event) {
-
-        event.preventDefault();
-
-        const button = document.getElementById("predictBtn");
-        const errorBox = document.getElementById("error");
-        const resultBox = document.getElementById("result");
-
-        errorBox.textContent = "";
-        resultBox.style.display = "none";
-
-        if (!session) {
-            errorBox.textContent = "Model is not loaded.";
-            return;
-        }
-
-        const usd = Number(document.getElementById("usd").value);
-        const month = Number(document.getElementById("month").value);
-        const day = Number(document.getElementById("day").value);
-
-        if (
-            !Number.isFinite(usd) ||
-            usd <= 0 ||
-            !Number.isInteger(month) ||
-            month < 1 || month > 12 ||
-            !Number.isInteger(day) ||
-            day < 0 || day > 6
-        ) {
-            errorBox.textContent = "Please enter valid input values.";
-            return;
-        }
-
-        try {
-
-            button.disabled = true;
-            button.textContent = "Predicting...";
-
-            // Input order must match Python training:
-            // USD_NGN, Month, Day_of_Week
-
-            const inputData = new Float32Array([
-                usd,
-                month,
-                day
-            ]);
-
-            // Create ONNX tensor
-            const inputTensor = new ort.Tensor(
-                "float32",
-                inputData,
-                [1, 3]
-            );
-
-            // Use the actual input name from ONNX model
-            const inputName = session.inputNames[0];
-
-            const feeds = {};
-            feeds[inputName] = inputTensor;
-
-            // Run ONNX inference
-            const output = await session.run(feeds);
-
-            // Read model prediction
-            const outputName = session.outputNames[0];
-
-            const prediction = output[outputName].data[0];
-
-            if (!Number.isFinite(prediction)) {
-                throw new Error("Model returned an invalid prediction.");
-            }
-
-            // Display predicted LPG price
-            document.getElementById("predictedPrice").textContent =
-                "₦" + Number(prediction).toLocaleString(
-                    "en-NG",
-                    {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
-                    }
-                );
-
-            resultBox.style.display = "block";
-
-        } catch (error) {
-
-            errorBox.textContent =
-                "Prediction failed: " + error.message;
-
-            console.error(error);
-
-        } finally {
-
-            button.disabled = false;
-            button.textContent = "Predict LPG Price";
-
-        }
-
-    });
-
-
-    // Start application
-    loadModel();
-
-</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
 <script>
-    // 1. Get the current IP address and port
-    // Replace '192.168.1.50' with your actual local IP address
-    const myLocalIP = "192.168.0.101"; 
-    const port = "5500"; // Your Live Server port
-    
-    // 2. Build the exact URL to your app
-    // We use the current path so if you move the file, it still works
-    const appUrl = `http://${myLocalIP}:${port}/Notebook/index.html`;
+'use strict';
+const MODEL_BASE64 = 'CAoSCHNrbDJvbm54GgYxLjIwLjAiB2FpLm9ubngoADIAOoQdClIKC2Zsb2F0X2lucHV0CgRjb21iEgNjb2waFUFycmF5RmVhdHVyZUV4dHJhY3RvciIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTASBWNvbDEwGhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxMCIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTESBWNvbDExGhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxMSIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTISBWNvbDEyGhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxMiIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTMSBWNvbDEzGhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxMyIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTQSBWNvbDE0GhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxNCIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTUSBWNvbDE1GhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxNSIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTYSBWNvbDE2GhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxNiIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTcSBWNvbDE3GhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxNyIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTgSBWNvbDE4GhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxOCIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClgKC2Zsb2F0X2lucHV0CgZjb21iMTkSBWNvbDE5GhdBcnJheUZlYXR1cmVFeHRyYWN0b3IxOSIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClUKC2Zsb2F0X2lucHV0CgVjb21iMhIEY29sMhoWQXJyYXlGZWF0dXJlRXh0cmFjdG9yMiIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClUKC2Zsb2F0X2lucHV0CgVjb21iMxIEY29sMxoWQXJyYXlGZWF0dXJlRXh0cmFjdG9yMyIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClUKC2Zsb2F0X2lucHV0CgVjb21iNBIEY29sNBoWQXJyYXlGZWF0dXJlRXh0cmFjdG9yNCIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClUKC2Zsb2F0X2lucHV0CgVjb21iNRIEY29sNRoWQXJyYXlGZWF0dXJlRXh0cmFjdG9yNSIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClUKC2Zsb2F0X2lucHV0CgVjb21iNhIEY29sNhoWQXJyYXlGZWF0dXJlRXh0cmFjdG9yNiIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClUKC2Zsb2F0X2lucHV0CgVjb21iNxIEY29sNxoWQXJyYXlGZWF0dXJlRXh0cmFjdG9yNyIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClUKC2Zsb2F0X2lucHV0CgVjb21iOBIEY29sOBoWQXJyYXlGZWF0dXJlRXh0cmFjdG9yOCIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClUKC2Zsb2F0X2lucHV0CgVjb21iORIEY29sORoWQXJyYXlGZWF0dXJlRXh0cmFjdG9yOSIVQXJyYXlGZWF0dXJlRXh0cmFjdG9yOgphaS5vbm54Lm1sClQKC2Zsb2F0X2lucHV0CgRheGlzEgRjb2wxGhZBcnJheUZlYXR1cmVFeHRyYWN0b3IxIhVBcnJheUZlYXR1cmVFeHRyYWN0b3I6CmFpLm9ubngubWwKKwoDY29sCgRheGlzEgRwcm9kGgpSZWR1Y2VQcm9kIgpSZWR1Y2VQcm9kOgAKMQoFY29sMTAKBGF4aXMSBnByb2QxMBoMUmVkdWNlUHJvZDEwIgpSZWR1Y2VQcm9kOgAKMQoFY29sMTEKBGF4aXMSBnByb2QxMRoMUmVkdWNlUHJvZDExIgpSZWR1Y2VQcm9kOgAKMQoFY29sMTIKBGF4aXMSBnByb2QxMhoMUmVkdWNlUHJvZDEyIgpSZWR1Y2VQcm9kOgAKMQoFY29sMTMKBGF4aXMSBnByb2QxMxoMUmVkdWNlUHJvZDEzIgpSZWR1Y2VQcm9kOgAKMQoFY29sMTQKBGF4aXMSBnByb2QxNBoMUmVkdWNlUHJvZDE0IgpSZWR1Y2VQcm9kOgAKMQoFY29sMTUKBGF4aXMSBnByb2QxNRoMUmVkdWNlUHJvZDE1IgpSZWR1Y2VQcm9kOgAKMQoFY29sMTYKBGF4aXMSBnByb2QxNhoMUmVkdWNlUHJvZDE2IgpSZWR1Y2VQcm9kOgAKMQoFY29sMTcKBGF4aXMSBnByb2QxNxoMUmVkdWNlUHJvZDE3IgpSZWR1Y2VQcm9kOgAKMQoFY29sMTgKBGF4aXMSBnByb2QxOBoMUmVkdWNlUHJvZDE4IgpSZWR1Y2VQcm9kOgAKMQoFY29sMTkKBGF4aXMSBnByb2QxORoMUmVkdWNlUHJvZDE5IgpSZWR1Y2VQcm9kOgAKLgoEY29sMgoEYXhpcxIFcHJvZDIaC1JlZHVjZVByb2QyIgpSZWR1Y2VQcm9kOgAKLgoEY29sMwoEYXhpcxIFcHJvZDMaC1JlZHVjZVByb2QzIgpSZWR1Y2VQcm9kOgAKLgoEY29sNAoEYXhpcxIFcHJvZDQaC1JlZHVjZVByb2Q0IgpSZWR1Y2VQcm9kOgAKLgoEY29sNQoEYXhpcxIFcHJvZDUaC1JlZHVjZVByb2Q1IgpSZWR1Y2VQcm9kOgAKLgoEY29sNgoEYXhpcxIFcHJvZDYaC1JlZHVjZVByb2Q2IgpSZWR1Y2VQcm9kOgAKLgoEY29sNwoEYXhpcxIFcHJvZDcaC1JlZHVjZVByb2Q3IgpSZWR1Y2VQcm9kOgAKLgoEY29sOAoEYXhpcxIFcHJvZDgaC1JlZHVjZVByb2Q4IgpSZWR1Y2VQcm9kOgAKLgoEY29sOQoEYXhpcxIFcHJvZDkaC1JlZHVjZVByb2Q5IgpSZWR1Y2VQcm9kOgAKLgoEY29sMQoEYXhpcxIFcHJvZDEaC1JlZHVjZVByb2QxIgpSZWR1Y2VQcm9kOgAKHQoGcHJvZDE5EgVzaGFwZRoDTjYwIgVTaGFwZToACkIKBXNoYXBlEgR1bml0GgNONjEiD0NvbnN0YW50T2ZTaGFwZSobCgV2YWx1ZSoPCAEQASIEAACAP0IDT05FoAEEOgAKxQEKBHVuaXQKBHByb2QKBXByb2QxCgVwcm9kMgoFcHJvZDMKBXByb2Q0CgVwcm9kNQoFcHJvZDYKBXByb2Q3CgVwcm9kOAoFcHJvZDkKBnByb2QxMAoGcHJvZDExCgZwcm9kMTIKBnByb2QxMwoGcHJvZDE0CgZwcm9kMTUKBnByb2QxNgoGcHJvZDE3CgZwcm9kMTgKBnByb2QxORIJdmFyaWFibGUxGgZDb25jYXQiBkNvbmNhdCoLCgRheGlzGAGgAQI6AArlAQoJdmFyaWFibGUxEgh2YXJpYWJsZRoPTGluZWFyUmVncmVzc29yIg9MaW5lYXJSZWdyZXNzb3IqegoMY29lZmZpY2llbnRzPQAAAAA90ABnxD10pVjEPQDM28Y9F2Kjxj3r+z/JPXQZ67k91r4COz2ufzM9PepjTT09MVvpPj0QZwS7PTYST7o9aBYkPT1KI9s+PQSC+j89tbaWvz1yl11BPadeDUA9PWgkQT1F4UFDoAEGKhQKCmludGVyY2VwdHM9YRs+TqABBioOCgd0YXJnZXRzGAGgAQI6CmFpLm9ubngubWwSIGEzMTNmMTcxN2MzYzQwNTI4MDA4MWIxZTE4YWEzOGQ2Kg0IARAHOgEAQgRjb21iKg0IARAHOgEBQgRheGlzKg4IARAHOgECQgVjb21iMioOCAEQBzoBA0IFY29tYjMqDggBEAc6AQRCBWNvbWI0Kg8IAhAHOgIAAEIFY29tYjUqDwgCEAc6AgABQgVjb21iNioPCAIQBzoCAAJCBWNvbWI3Kg8IAhAHOgIAA0IFY29tYjgqDwgCEAc6AgAEQgVjb21iOSoQCAIQBzoCAQFCBmNvbWIxMCoQCAIQBzoCAQJCBmNvbWIxMSoQCAIQBzoCAQNCBmNvbWIxMioQCAIQBzoCAQRCBmNvbWIxMyoQCAIQBzoCAgJCBmNvbWIxNCoQCAIQBzoCAgNCBmNvbWIxNSoQCAIQBzoCAgRCBmNvbWIxNioQCAIQBzoCAwNCBmNvbWIxNyoQCAIQBzoCAwRCBmNvbWIxOCoQCAIQBzoCBARCBmNvbWIxOVobCgtmbG9hdF9pbnB1dBIMCgoIARIGCgAKAggFYhgKCHZhcmlhYmxlEgwKCggBEgYKAAoCCAFCDgoKYWkub25ueC5tbBABQgQKABAW';
+const EMBEDDED_HISTORY = [["2024-11-08",0.806],["2024-11-11",0.799],["2024-11-12",0.798],["2024-11-13",0.793],["2024-11-14",0.785],["2024-11-15",0.784],["2024-11-18",0.784],["2024-11-19",0.793],["2024-11-20",0.804],["2024-11-21",0.816],["2024-11-22",0.83],["2024-11-25",0.829],["2024-11-26",0.823],["2024-11-27",0.823],["2024-12-02",0.8],["2024-12-03",0.81],["2024-12-04",0.783],["2024-12-05",0.765],["2024-12-06",0.758],["2024-12-09",0.764],["2024-12-10",0.763],["2024-12-11",0.774],["2024-12-12",0.773],["2024-12-13",0.768],["2024-12-16",0.769],["2024-12-17",0.766],["2024-12-18",0.763],["2024-12-19",0.754],["2024-12-20",0.759],["2024-12-23",0.765],["2024-12-24",0.763],["2024-12-26",0.763],["2024-12-27",0.771],["2024-12-30",0.78],["2024-12-31",0.815],["2025-01-02",0.848],["2025-01-03",0.861],["2025-01-06",0.874],["2025-01-07",0.865],["2025-01-08",0.864],["2025-01-09",0.86],["2025-01-10",0.878],["2025-01-13",0.908],["2025-01-14",0.925],["2025-01-15",0.956],["2025-01-16",0.97],["2025-01-17",0.983],["2025-01-21",0.925],["2025-01-22",0.918],["2025-01-23",0.911],["2025-01-24",0.906],["2025-01-27",0.893],["2025-01-28",0.885],["2025-01-29",0.895],["2025-01-30",0.886],["2025-01-31",0.915],["2025-02-03",0.929],["2025-02-04",0.92],["2025-02-05",0.915],["2025-02-06",0.919],["2025-02-07",0.928],["2025-02-10",0.94],["2025-02-11",0.943],["2025-02-12",0.925],["2025-02-13",0.923],["2025-02-14",0.915],["2025-02-18",0.904],["2025-02-19",0.901],["2025-02-20",0.901],["2025-02-21",0.9],["2025-02-24",0.901],["2025-02-25",0.919],["2025-02-26",0.948],["2025-02-27",0.99],["2025-02-28",0.958],["2025-03-03",0.895],["2025-03-04",0.87],["2025-03-05",0.843],["2025-03-06",0.845],["2025-03-07",0.856],["2025-03-10",0.836],["2025-03-11",0.836],["2025-03-12",0.851],["2025-03-13",0.849],["2025-03-14",0.854],["2025-03-17",0.856],["2025-03-18",0.85],["2025-03-19",0.854],["2025-03-20",0.87],["2025-03-21",0.889],["2025-03-24",0.905],["2025-03-25",0.905],["2025-03-26",0.919],["2025-03-27",0.898],["2025-03-28",0.896],["2025-03-31",0.903],["2025-04-01",0.92],["2025-04-02",0.921],["2025-04-03",0.875],["2025-04-04",0.78],["2025-04-07",0.768],["2025-04-08",0.71],["2025-04-09",0.7],["2025-04-10",0.77],["2025-04-11",0.79],["2025-04-14",0.809],["2025-04-15",0.813],["2025-04-16",0.858],["2025-04-17",0.86],["2025-04-21",0.844],["2025-04-22",0.863],["2025-04-23",0.865],["2025-04-24",0.876],["2025-04-25",0.92],["2025-04-28",0.945],["2025-04-29",0.963],["2025-04-30",0.915],["2025-05-01",0.725],["2025-05-02",0.731],["2025-05-05",0.699],["2025-05-06",0.714],["2025-05-07",0.68],["2025-05-08",0.706],["2025-05-09",0.719],["2025-05-12",0.775],["2025-05-13",0.768],["2025-05-14",0.795],["2025-05-15",0.783],["2025-05-16",0.783],["2025-05-19",0.774],["2025-05-20",0.77],["2025-05-21",0.769],["2025-05-22",0.755],["2025-05-23",0.755],["2025-05-27",0.756],["2025-05-28",0.748],["2025-05-29",0.735],["2025-05-30",0.728],["2025-06-02",0.723],["2025-06-03",0.725],["2025-06-04",0.705],["2025-06-05",0.723],["2025-06-06",0.746],["2025-06-09",0.748],["2025-06-10",0.748],["2025-06-11",0.773],["2025-06-12",0.776],["2025-06-13",0.813],["2025-06-16",0.809],["2025-06-17",0.809],["2025-06-18",0.803],["2025-06-20",0.801],["2025-06-23",0.789],["2025-06-24",0.748],["2025-06-25",0.731],["2025-06-26",0.72],["2025-06-27",0.718],["2025-06-30",0.72],["2025-07-01",0.709],["2025-07-02",0.709],["2025-07-03",0.714],["2025-07-07",0.724],["2025-07-08",0.733],["2025-07-09",0.733],["2025-07-10",0.725],["2025-07-11",0.741],["2025-07-14",0.718],["2025-07-15",0.718],["2025-07-16",0.693],["2025-07-17",0.686],["2025-07-18",0.7],["2025-07-21",0.685],["2025-07-22",0.673],["2025-07-23",0.693],["2025-07-24",0.703],["2025-07-25",0.703],["2025-07-28",0.715],["2025-07-29",0.718],["2025-07-30",0.735],["2025-07-31",0.724],["2025-08-01",0.696],["2025-08-04",0.69],["2025-08-05",0.675],["2025-08-06",0.661],["2025-08-07",0.649],["2025-08-08",0.658],["2025-08-11",0.661],["2025-08-12",0.66],["2025-08-13",0.668],["2025-08-14",0.674],["2025-08-15",0.658],["2025-08-18",0.649],["2025-08-19",0.656],["2025-08-20",0.675],["2025-08-21",0.685],["2025-08-22",0.669],["2025-08-25",0.678],["2025-08-26",0.674],["2025-08-27",0.68],["2025-08-28",0.679],["2025-08-29",0.668],["2025-09-02",0.668],["2025-09-03",0.695],["2025-09-04",0.683],["2025-09-05",0.683],["2025-09-08",0.683],["2025-09-09",0.683],["2025-09-10",0.693],["2025-09-11",0.674],["2025-09-12",0.676],["2025-09-15",0.676],["2025-09-16",0.701],["2025-09-17",0.693],["2025-09-18",0.69],["2025-09-19",0.69],["2025-09-22",0.689],["2025-09-23",0.69],["2025-09-24",0.703],["2025-09-25",0.705],["2025-09-26",0.708],["2025-09-29",0.693],["2025-09-30",0.678],["2025-10-01",0.673],["2025-10-02",0.671],["2025-10-03",0.671],["2025-10-06",0.663],["2025-10-07",0.663],["2025-10-08",0.644],["2025-10-09",0.649],["2025-10-10",0.611],["2025-10-13",0.624],["2025-10-14",0.61],["2025-10-15",0.62],["2025-10-16",0.604],["2025-10-17",0.596],["2025-10-20",0.581],["2025-10-21",0.604],["2025-10-22",0.619],["2025-10-23",0.64],["2025-10-24",0.664],["2025-10-27",0.674],["2025-10-28",0.648],["2025-10-29",0.65],["2025-10-30",0.651],["2025-10-31",0.648],["2025-11-03",0.635],["2025-11-04",0.608],["2025-11-05",0.589],["2025-11-06",0.58],["2025-11-07",0.629],["2025-11-10",0.596],["2025-11-11",0.623],["2025-11-12",0.61],["2025-11-13",0.598],["2025-11-14",0.606],["2025-11-17",0.601],["2025-11-18",0.604],["2025-11-19",0.586],["2025-11-20",0.588],["2025-11-21",0.646],["2025-11-24",0.598],["2025-11-25",0.583],["2025-11-26",0.605],["2025-12-01",0.68],["2025-12-02",0.666],["2025-12-03",0.681],["2025-12-04",0.679],["2025-12-05",0.691],["2025-12-08",0.691],["2025-12-09",0.676],["2025-12-10",0.676],["2025-12-11",0.658],["2025-12-12",0.643],["2025-12-15",0.634],["2025-12-16",0.62],["2025-12-17",0.616],["2025-12-18",0.614],["2025-12-19",0.623],["2025-12-22",0.623],["2025-12-23",0.624],["2025-12-24",0.626],["2025-12-29",0.619],["2025-12-30",0.61],["2025-12-31",0.61],["2026-01-05",0.593],["2026-01-06",0.603],["2026-01-07",0.591],["2026-01-08",0.595],["2026-01-09",0.608],["2026-01-12",0.595],["2026-01-13",0.606],["2026-01-14",0.601],["2026-01-15",0.584],["2026-01-16",0.595],["2026-01-20",0.605],["2026-01-21",0.664],["2026-01-22",0.664],["2026-01-23",0.648],["2026-01-26",0.643],["2026-01-27",0.646],["2026-01-28",0.653],["2026-01-29",0.661],["2026-01-30",0.659],["2026-02-02",0.621],["2026-02-03",0.628],["2026-02-04",0.638],["2026-02-05",0.621],["2026-02-06",0.62],["2026-02-09",0.62],["2026-02-10",0.613],["2026-02-11",0.618],["2026-02-12",0.598],["2026-02-13",0.598],["2026-02-17",0.593],["2026-02-18",0.606],["2026-02-19",0.606],["2026-02-20",0.615],["2026-02-23",0.605],["2026-02-24",0.585],["2026-02-25",0.603],["2026-02-26",0.615],["2026-02-27",0.663],["2026-03-02",0.674],["2026-03-03",0.71],["2026-03-04",0.683],["2026-03-05",0.705],["2026-03-06",0.74],["2026-03-09",0.745],["2026-03-10",0.678],["2026-03-11",0.701],["2026-03-12",0.73],["2026-03-13",0.79],["2026-03-16",0.724],["2026-03-17",0.724],["2026-03-18",0.724],["2026-03-19",0.724],["2026-03-20",0.724],["2026-03-23",0.724],["2026-03-24",0.724],["2026-03-25",0.724],["2026-03-26",0.724],["2026-03-27",0.724],["2026-03-30",0.835],["2026-03-31",0.765],["2026-04-01",0.715],["2026-04-02",0.734],["2026-04-06",0.728],["2026-04-07",0.736],["2026-04-08",0.695],["2026-04-09",0.695],["2026-04-10",0.695],["2026-04-13",0.77],["2026-04-14",0.754],["2026-04-15",0.756],["2026-04-16",0.779],["2026-04-17",0.745],["2026-04-20",0.76],["2026-04-21",0.77],["2026-04-22",0.785],["2026-04-23",0.83],["2026-04-24",0.82],["2026-04-27",0.819],["2026-04-28",0.818],["2026-04-29",0.845],["2026-04-30",0.831],["2026-05-01",0.884],["2026-05-04",0.915],["2026-05-05",0.829],["2026-05-06",0.795],["2026-05-07",0.796],["2026-05-08",0.825],["2026-05-11",0.843],["2026-05-12",0.864],["2026-05-13",0.836],["2026-05-14",0.824],["2026-05-15",0.85],["2026-05-18",0.843],["2026-05-19",0.838],["2026-05-20",0.779],["2026-05-21",0.855],["2026-05-26",0.793],["2026-05-27",0.786],["2026-05-28",0.806],["2026-05-29",0.805],["2026-06-01",0.843],["2026-06-02",0.848],["2026-06-03",0.87],["2026-06-04",0.811],["2026-06-05",0.81],["2026-06-08",0.796],["2026-06-09",0.78],["2026-06-10",0.785],["2026-06-11",0.778],["2026-06-12",0.758],["2026-06-15",0.729],["2026-06-16",0.714],["2026-06-17",0.718],["2026-06-18",0.715],["2026-06-22",0.703],["2026-06-23",0.7],["2026-06-24",0.681],["2026-06-25",0.723],["2026-06-26",0.689],["2026-06-29",0.703],["2026-06-30",0.703],["2026-07-01",0.685],["2026-07-02",0.671],["2026-07-06",0.676],["2026-07-07",0.683],["2026-07-08",0.725],["2026-07-09",0.7],["2026-07-10",0.683],["2026-07-13",0.721],["2026-07-14",0.725],["2026-07-15",0.754],["2026-07-16",0.721],["2026-07-17",0.759],["2026-07-20",0.726],["2026-07-21",0.723],["2026-07-22",0.723],["2026-07-23",0.726],["2026-07-24",0.71],["2026-07-27",0.678],["2026-07-28",0.661],["2026-07-29",0.689],["2026-07-30",0.67],["2026-07-31",0.659],["2026-08-03",0.655],["2026-08-04",0.646],["2026-08-05",0.651],["2026-08-06",0.66],["2026-08-07",0.664],["2026-08-10",0.673],["2026-08-11",0.673],["2026-08-12",0.689],["2026-08-13",0.679],["2026-08-14",0.681],["2026-08-17",0.698],["2026-08-18",0.723],["2026-08-19",0.723],["2026-08-20",0.771],["2026-08-21",0.723],["2026-08-24",0.693],["2026-08-25",0.685],["2026-08-26",0.685],["2026-08-27",0.693],["2026-08-28",0.68],["2026-08-31",0.71],["2026-09-01",0.736],["2026-09-02",0.76],["2026-09-03",0.784],["2026-09-04",0.774],["2026-09-08",0.809],["2026-09-09",0.833],["2026-09-10",0.878],["2026-09-11",0.855],["2026-09-14",0.855],["2026-09-15",0.875],["2026-09-16",0.866],["2026-09-17",0.851],["2026-09-18",0.855],["2026-09-21",0.853],["2026-09-22",0.864],["2026-09-23",0.894],["2026-09-24",0.898],["2026-09-25",0.881],["2026-09-28",0.894],["2026-09-29",0.891],["2026-09-30",0.899],["2026-10-01",0.909],["2026-10-02",0.919],["2026-10-05",0.933],["2026-10-06",0.919],["2026-10-07",0.939],["2026-10-08",0.989],["2026-10-09",1.005],["2026-10-12",1.045],["2026-10-13",1.038],["2026-10-14",1.07],["2026-10-15",1.068],["2026-10-16",1.113],["2026-10-19",1.13],["2026-10-20",1.133],["2026-10-21",1.103],["2026-10-22",1.125],["2026-10-23",1.125],["2026-10-26",1.125],["2026-10-27",1.203],["2026-10-28",1.235],["2026-10-29",0.969],["2026-10-30",1.285],["2026-11-02",1.209],["2026-11-03",1.195],["2026-11-04",1.06],["2026-11-05",1.128],["2026-11-06",1.155],["2026-11-09",1.071],["2026-11-10",1.071],["2026-11-11",1.061],["2026-11-12",1.061],["2026-11-13",1.096],["2026-11-16",1.025],["2026-11-17",1.019],["2026-11-18",1.01],["2026-11-19",1.028],["2026-11-20",1.025],["2026-11-23",0.981],["2026-11-24",0.974],["2026-11-25",0.975],["2026-11-27",0.975],["2026-11-30",1.008],["2026-12-01",1.023],["2026-12-02",1.019],["2026-12-03",0.986],["2026-12-04",0.953],["2026-12-07",0.959],["2026-12-08",0.964],["2026-12-09",0.964],["2026-12-10",0.964],["2026-12-11",0.964],["2026-12-14",0.964],["2026-12-15",0.935]];
+let session = null;
+let propaneHistory = [];
+// Latest observation on or before the requested date; never use a future quote.
+function historicalPropane(dateValue) {
+    let low = 0, high = propaneHistory.length;
+    while (low < high) {
+        const mid = (low + high) >> 1;
+        if (propaneHistory[mid][0] <= dateValue) low = mid + 1;
+        else high = mid;
+    }
+    if (!low) throw new Error('No propane history exists on or before this date. Select a date from ' + propaneHistory[0][0] + ' onward.');
+    return propaneHistory[low - 1][1];
+}
+const status = document.getElementById('status');
+const errorBox = document.getElementById('error');
+const button = document.getElementById('predictBtn');
+const form = document.getElementById('predictionForm');
 
-    // 3. Generate the QR Code
-    new QRCode(document.getElementById("qrcode"), {
-        text: appUrl,
-        width: 150,
-        height: 150,
-        colorDark : "#000000",
-        colorLight : "#ffffff",
-        correctLevel : QRCode.CorrectLevel.H // High error correction
-    });
+async function loadModel() {
+    try {
+        if (typeof ort === 'undefined') throw new Error('ONNX Runtime could not be loaded. Check your internet connection.');
+        propaneHistory = EMBEDDED_HISTORY;
+        ort.env.wasm.numThreads = 1;
+        ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+        if (!Array.isArray(propaneHistory) || !propaneHistory.length || propaneHistory.some(r => !Array.isArray(r) || !/^\d{4}-\d{2}-\d{2}$/.test(r[0]) || !Number.isFinite(r[1]) || r[1] <= 0)) throw new Error('Invalid historical propane data.');
+        const bytes = Uint8Array.from(atob(MODEL_BASE64), c => c.charCodeAt(0));
+        session = await ort.InferenceSession.create(bytes, {executionProviders:['wasm']});
+        status.textContent = 'Model loaded successfully.';
+        button.disabled = false;
+        button.textContent = 'Predict LPG Price';
+    } catch (error) {
+        status.textContent = 'Unable to load model.';
+        errorBox.textContent = 'Error: ' + error.message;
+    }
+}
+
+form.addEventListener('submit', async event => {
+    event.preventDefault();
+    errorBox.textContent = '';
+    document.getElementById('result').style.display = 'none';
+    if (!session) return;
+    const usd = Number(document.getElementById('usd').value);
+    const dateValue = document.getElementById('predictionDate').value;
+    const date = new Date(dateValue + 'T00:00:00Z');
+    if (!(usd > 0) || !dateValue || !Number.isFinite(date.getTime())) {
+        errorBox.textContent = 'Please enter a positive exchange rate and valid date.';
+        return;
+    }
+    const month = date.getUTCMonth() + 1;
+    const day = (date.getUTCDay() + 6) % 7;
+    const year = date.getUTCFullYear();
+    try {
+        // Notebook conversion: USD/gallon / 1.866 kg/gallon × user-provided NGN/USD.
+        const propane = historicalPropane(dateValue) / 1.866 * usd;
+        button.disabled = true;
+        button.textContent = 'Predicting...';
+        // Exact notebook order: USD_NGN, Propane_NGN, Month, Day_of_Week, Year.
+        const tensor = new ort.Tensor('float32', Float32Array.from([usd, propane, month, day, year]), [1, 5]);
+        const outputs = await session.run({[session.inputNames[0]]: tensor});
+        const prediction = outputs[session.outputNames[0]].data[0];
+        if (!Number.isFinite(prediction)) throw new Error('Model returned an invalid prediction.');
+        document.getElementById('predictedPrice').textContent = new Intl.NumberFormat('en-NG', {style:'currency',currency:'NGN'}).format(prediction);
+        document.getElementById('result').style.display = 'block';
+    } catch (error) {
+        errorBox.textContent = 'Prediction failed: ' + error.message;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Predict LPG Price';
+    }
+});
+
+const qrBox = document.getElementById('qrcode');
+const urlField = document.getElementById('appUrl');
+const qrStatus = document.getElementById('qrStatus');
+function generateQr() {
+    try {
+        if (typeof QRCode === 'undefined') throw new Error('QR library could not be loaded. Check your internet connection.');
+        const url = new URL(urlField.value);
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Enter a valid http or https URL.');
+        qrBox.replaceChildren();
+        new QRCode(qrBox, {text:url.href, width:150, height:150, correctLevel:QRCode.CorrectLevel.H});
+        const local = ['localhost','127.0.0.1','0.0.0.0'].includes(url.hostname) || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
+        qrStatus.textContent = local ? 'Local address: only devices on the same network may be able to open it.' : 'QR code ready. Scan to open the app.';
+    } catch (error) { qrStatus.textContent = error.message; }
+}
+document.getElementById('generateQr').addEventListener('click', generateQr);
+document.getElementById('downloadQr').addEventListener('click', () => {
+    const img = qrBox.querySelector('img');
+    const canvas = qrBox.querySelector('canvas');
+    if (!img && !canvas) { qrStatus.textContent = 'Generate a QR code first.'; return; }
+    const link = document.createElement('a');
+    link.href = img && img.src ? img.src : canvas.toDataURL('image/png');
+    link.download = 'lpg-app-qr.png'; link.click();
+});
+if (['http:', 'https:'].includes(location.protocol)) {
+    urlField.value = location.href;
+    generateQr();
+} else {
+    qrStatus.textContent = 'Enter the published app URL to generate a QR code.';
+}
+loadModel();
 </script>
-
-
 </body>
 </html>
-
