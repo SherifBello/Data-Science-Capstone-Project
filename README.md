@@ -191,13 +191,15 @@ The purpose of EDA is to identify patterns and relationships that may help infor
 
 ### 7.1 Daily Average LPG Price in Gombe
 
-![Daily average LPG price in Gombe](docs/images/daily_lpg_price.png)
+<img width="1389" height="590" alt="daily_lpg_price" src="https://github.com/user-attachments/assets/52e1faa7-a187-4626-b335-c66034aad68b" />
+
 
 *Figure 1: Daily average LPG price trend from the updated notebook. The plotted dates are subject to the date-format limitation described in Section 6.1.*
 
 ### 7.2 Relationship Between Exchange Rate and LPG Price
 
-![Relationship between exchange rate and LPG price with regression line](docs/images/exchange_rate_lpg_price.png)
+<img width="865" height="545" alt="exchange_rate_lpg_price" src="https://github.com/user-attachments/assets/dfa3fc11-77e2-4495-aceb-ccc8146af91f" />
+
 
 *Figure 2: Observed LPG prices and the fitted linear trend from the notebook. Association does not establish causation.*
 
@@ -401,7 +403,8 @@ This confirmed that the exported model passed the ONNX structural validation che
 
 ## 13 APPLICATION DEVELOPMENT AND DEPLOYMENT
 
-![Gombe LPG Price Prediction web application](docs/images/inference_interface.png)
+<img width="548" height="1204" alt="Screenshot_25-12-2026_173532_127 0 0 1" src="https://github.com/user-attachments/assets/4bc97f1f-2eba-4d27-8117-b739a18b0194" />
+
 
 *Figure 3: Screenshot of the updated inference interface. The captured browser could not load the ONNX Runtime CDN, so this image documents the interface and its error state, not a successful prediction.*
 
